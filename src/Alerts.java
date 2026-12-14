@@ -299,16 +299,22 @@ public class Alerts {
         return alerts;
     }
 
-    public static void main(String[] args) throws Exception {
-        List<String> warnings = new ArrayList<>();
-        List<Row> rows = parseCsv(Files.readAllLines(Path.of(args[0])), warnings);
-        List<Map<String, Object>> rules = parseRulesJson(Files.readString(Path.of(args[1])));
-
+    // The whole pipeline on text input. Tests call this directly.
+    static List<String> run(List<String> csvLines, String rulesJson, List<String> warnings) {
+        List<Row> rows = parseCsv(csvLines, warnings);
+        List<Map<String, Object>> rules = parseRulesJson(rulesJson);
         List<Alert> alerts = runRules(rules, groupByEndpoint(rows, warnings), warnings);
         alerts.sort(Comparator.comparing(Alert::date).thenComparing(Alert::ruleId, Alerts::compareIds));
+        List<String> lines = new ArrayList<>();
+        for (Alert a : alerts) lines.add(a.date() + " " + a.ruleId() + " " + a.text());
+        return lines;
+    }
 
-        for (Alert a : alerts)
-            System.out.println(a.date() + " " + a.ruleId() + " " + a.text());
+    public static void main(String[] args) throws Exception {
+        List<String> warnings = new ArrayList<>();
+        List<String> out = run(Files.readAllLines(Path.of(args[0])),
+                Files.readString(Path.of(args[1])), warnings);
+        out.forEach(System.out::println);
         warnings.forEach(System.err::println);
     }
 }
