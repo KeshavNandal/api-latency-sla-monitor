@@ -39,6 +39,12 @@ public class TestAlerts {
     static List<String> run(List<String> csv, String rules) {
         return Alerts.run(csv, rules, new ArrayList<>());
     }
+    // Like run(), but also returns the warnings so tests can check them
+    static List<String> warningsOf(List<String> csv, String rules) {
+        List<String> w = new ArrayList<>();
+        Alerts.run(csv, rules, w);
+        return w;
+    }
 
     public static void main(String[] args) {
         // WHY: streak reaches 2 on 09-02 and stays slow; must fire once, not every day
@@ -124,6 +130,49 @@ public class TestAlerts {
                 run(csv("2026-09-01,/a,310,0", "2026-09-02,/a,320,0"),
                         "[{\"id\":\"10\",\"endpoint\":\"/a\",\"type\":\"sla_breach\",\"max_ms\":300,\"consecutive_days\":2,\"cooldown_days\":0},"
                                 + "{\"id\":\"2\",\"endpoint\":\"/a\",\"type\":\"sla_breach\",\"max_ms\":300,\"consecutive_days\":2,\"cooldown_days\":0}]"));
+        // WHY: a row with p95 "abc" is skipped; the remaining rows still work.
+        //      Day 2 is skipped, so day 1 and day 3 are not consecutive: no alert.
+        check("badRow_nonNumericP95_isSkipped",
+                List.of(),
+                run(csv("2026-09-01,/a,310,0", "2026-09-02,/a,abc,0", "2026-09-03,/a,310,0"), sla(300, 2, 0)));
+
+        // WHY: the skipped row must produce a warning mentioning its line number (3)
+        check("badRow_producesWarningWithLineNumber",
+                List.of("line 3 skipped: For input string: \"abc\""),
+                warningsOf(csv("2026-09-01,/a,310,0", "2026-09-02,/a,abc,0"), sla(300, 2, 0)));
+
+        // WHY: two rows for the same endpoint+date: the LAST one wins (decision 2)
+        check("duplicateRow_lastOneWins",
+                List.of("2026-09-02 1 /a sla_breach > 300ms (2d)"),
+                run(csv("2026-09-01,/a,310,0", "2026-09-02,/a,100,0", "2026-09-02,/a,320,0"), sla(300, 2, 0)));
+
+        // WHY: Excel adds an invisible BOM character to the header; it must not break "date"
+        List<String> bom = csv("2026-09-01,/a,310,0", "2026-09-02,/a,320,0");
+        bom.set(0, "\uFEFF" + bom.get(0));
+        check("csv_bomInHeader_isHandled",
+                List.of("2026-09-02 1 /a sla_breach > 300ms (2d)"),
+                run(bom, sla(300, 2, 0)));
+
+        // WHY: columns in a different order must still be read by name
+        check("csv_shuffledColumns_readByName",
+                List.of("2026-09-02 1 /a sla_breach > 300ms (2d)"),
+                run(List.of("error_rate,p95_ms,endpoint,date",
+                        "0,310,/a,2026-09-01", "0,320,/a,2026-09-02"), sla(300, 2, 0)));
+
+        // WHY: an empty file has no rows, so no alerts and no crash
+        check("csv_emptyFile_noAlerts",
+                List.of(),
+                run(List.of(), sla(300, 2, 0)));
+
+        // WHY: header only, no data rows: no alerts and no crash
+        check("csv_headerOnly_noAlerts",
+                List.of(),
+                run(csv(), sla(300, 2, 0)));
+
+        // WHY: a rule for an endpoint that has no data must be ignored quietly
+        check("rule_endpointWithNoData_noAlerts",
+                List.of(),
+                run(csv("2026-09-01,/other,310,0", "2026-09-02,/other,320,0"), sla(300, 2, 0)));
         System.out.println("\n" + passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
