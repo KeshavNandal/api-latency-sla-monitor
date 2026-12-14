@@ -310,11 +310,23 @@ public class Alerts {
         return lines;
     }
 
-    public static void main(String[] args) throws Exception {
+    public static void main(String[] args) {
+        if (args.length != 2) {
+            System.err.println("Usage: java src/Alerts.java <telemetry.csv> <rules.json>");
+            System.exit(2);
+        }
         List<String> warnings = new ArrayList<>();
-        List<String> out = run(Files.readAllLines(Path.of(args[0])),
-                Files.readString(Path.of(args[1])), warnings);
-        out.forEach(System.out::println);
-        warnings.forEach(System.err::println);
+        try {
+            List<String> out = run(Files.readAllLines(Path.of(args[0])),
+                    Files.readString(Path.of(args[1])), warnings);
+            out.forEach(System.out::println);
+            warnings.forEach(System.err::println);
+        } catch (java.io.IOException e) {
+            System.err.println("Cannot read file: " + e);
+            System.exit(1);
+        } catch (RuntimeException e) {
+            System.err.println("Error: " + e.getMessage());
+            System.exit(1);
+        }
     }
 }

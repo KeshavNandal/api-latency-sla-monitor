@@ -32,7 +32,7 @@ so I could explain it.
 - The brief's example output (4 lines) is reproduced exactly on `sample/`.
   The sample data was built by the AI to match that output, so on its own it
   proves little. The tests matter more.
-- 15 tests in `src/TestAlerts.java` (each has a WHY comment): threshold exactly
+- 23 tests in `src/TestAlerts.java` (each has a WHY comment): threshold exactly
   equal (not an alert), streak fires once, cooldown blocked and allowed at the
   boundary, missing day breaks a streak, out-of-order rows, window not full,
   today excluded from the pct_spike baseline, average exactly at the limit,
@@ -40,6 +40,7 @@ so I could explain it.
 - Mutation check: I changed `streak == needed` to `streak >= needed`. The test
   `slaBreach_longStreak_firesOnlyOnce` failed (alerts on 3 days instead of 1).
   I reverted it.
+- Verified from a clean folder:Yes
 
 ## What the AI got wrong (and what I changed)
 1. First reading of sla_breach "(not already in breach the prior day)": taken

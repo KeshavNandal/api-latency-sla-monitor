@@ -1,0 +1,11 @@
+date,endpoint,p95_ms,error_rate
+2026-09-03,/v1/payments,325,0.008
+2026-09-01,/v1/payments,310,0.004
+2026-09-02,/v1/payments,abc,0.006
+2026-09-02,/v1/payments,320,0.006
+2026-09-02,/v1/payments,330,0.006
+
+2026-09-04,/v1/payments,-5,0.01
+2026-09-05,/v1/payments,,0.01
+2026-09-05,/v1/orders,240,0.012
+bad-date,/v1/orders,240,0.012
